@@ -64,6 +64,9 @@ for (const u of USERS) {
 const owners = [users['owner@turfbook.com'], users['owner2@turfbook.com']];
 const players = [users['player@turfbook.com'], users['player2@turfbook.com']];
 
+// Sport illustrations live in the client app (client/public/img/turfs).
+const IMAGE_BASE = process.env.IMAGE_BASE || 'https://turfbook-client-snowy.vercel.app';
+
 const turfs = await Turf.insertMany(
   TURFS.map(([name, sport, city, area, pricePerHour, openHour, closeHour, ownerIdx], i) => ({
     name,
@@ -76,6 +79,7 @@ const turfs = await Turf.insertMany(
     closeHour,
     owner: owners[ownerIdx]._id,
     description: `${name} is a well kept ${sport} venue in ${area}. Book an hour, bring your team and play.`,
+    image: `${IMAGE_BASE}/img/turfs/${sport}.svg`,
     facilities: FACILITIES.filter((_, j) => (i + j) % 2 === 0 || j === 0),
   }))
 );

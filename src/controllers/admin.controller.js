@@ -1,6 +1,16 @@
 import User from '../models/User.js';
 import AppError from '../utils/AppError.js';
 
+// Shared demo logins shown on the login page. Anyone can sign in as the demo
+// admin, so these accounts are protected from being blocked or re-roled.
+const DEMO_EMAILS = new Set([
+  'admin@turfbook.com',
+  'owner@turfbook.com',
+  'owner2@turfbook.com',
+  'player@turfbook.com',
+  'player2@turfbook.com',
+]);
+
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // GET /api/admin/users  search by name or email, filter by role, paginated
@@ -26,6 +36,9 @@ async function findOtherUser(req) {
   }
   const user = await User.findById(req.params.id);
   if (!user) throw new AppError(404, 'User not found');
+  if (DEMO_EMAILS.has(user.email)) {
+    throw new AppError(403, 'Demo accounts are protected. Try this on a user you registered yourself.');
+  }
   return user;
 }
 
