@@ -1,3 +1,6 @@
+// Loads our req.user / req.valid types. Vercel type-checks from api/index.ts
+// and only sees files that are imported, so we point to it here.
+/// <reference path="./types/express.d.ts" />
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
