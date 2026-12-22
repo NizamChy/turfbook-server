@@ -6,15 +6,17 @@ import 'dotenv/config';
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import { connectDB } from '../src/config/db.js';
-import User from '../src/models/User.js';
-import Turf from '../src/models/Turf.js';
-import Booking from '../src/models/Booking.js';
+import User, { type Role, type UserDoc } from '../src/models/User.js';
+import Turf, { SPORTS } from '../src/models/Turf.js';
+import Booking, { type BookingStatus } from '../src/models/Booking.js';
 import Payment from '../src/models/Payment.js';
 import { todayBD } from '../src/utils/time.js';
 
 const reset = process.argv.includes('--reset');
 
-const USERS = [
+type SeedUser = { name: string; email: string; password: string; role: Role; phone?: string };
+
+const USERS: SeedUser[] = [
   { name: 'Site Admin', email: 'admin@turfbook.com', password: 'Admin@123', role: 'admin' },
   { name: 'Rakib Hasan', email: 'owner@turfbook.com', password: 'Owner@123', role: 'owner', phone: '01711000001' },
   { name: 'Tanvir Ahmed', email: 'owner2@turfbook.com', password: 'Owner@123', role: 'owner', phone: '01711000002' },
@@ -22,7 +24,10 @@ const USERS = [
   { name: 'Nusrat Jahan', email: 'player2@turfbook.com', password: 'Player@123', role: 'player', phone: '01811000002' },
 ];
 
-const TURFS = [
+// [name, sport, city, area, pricePerHour, openHour, closeHour, owner index]
+type SeedTurf = [string, (typeof SPORTS)[number], string, string, number, number, number, number];
+
+const TURFS: SeedTurf[] = [
   ['Green Field Arena', 'football', 'Dhaka', 'Mirpur', 2500, 7, 24, 0],
   ['Kick Off Turf', 'football', 'Dhaka', 'Dhanmondi', 3000, 8, 24, 0],
   ['Shuttle Point', 'badminton', 'Dhaka', 'Uttara', 800, 6, 23, 0],
@@ -39,7 +44,7 @@ const TURFS = [
 
 const FACILITIES = ['Floodlights', 'Changing room', 'Parking', 'Drinking water', 'Washroom', 'Equipment rental'];
 
-function shiftDate(days) {
+function shiftDate(days: number) {
   const d = new Date(`${todayBD()}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
@@ -57,31 +62,37 @@ if (await User.exists({ email: USERS[0].email })) {
   process.exit(0);
 }
 
-const users = {};
+const users: Record<string, UserDoc> = {};
 for (const u of USERS) {
   users[u.email] = await User.create({ ...u, password: await bcrypt.hash(u.password, 10) });
 }
 const owners = [users['owner@turfbook.com'], users['owner2@turfbook.com']];
 const players = [users['player@turfbook.com'], users['player2@turfbook.com']];
 
-// Sport illustrations live in the client app (client/public/img/turfs).
+// Turf photos live in the client app (client/public/img/turfs), numbered per
+// sport: football-1.jpg, football-2.jpg ... cricket-1.jpg ...
 const IMAGE_BASE = process.env.IMAGE_BASE || 'https://turfbook-client-snowy.vercel.app';
 
+const photoCount: Record<string, number> = {}; // how many turfs of each sport so far
+
 const turfs = await Turf.insertMany(
-  TURFS.map(([name, sport, city, area, pricePerHour, openHour, closeHour, ownerIdx], i) => ({
-    name,
-    sport,
-    city,
-    area,
-    address: `${area}, ${city}`,
-    pricePerHour,
-    openHour,
-    closeHour,
-    owner: owners[ownerIdx]._id,
-    description: `${name} is a well kept ${sport} venue in ${area}. Book an hour, bring your team and play.`,
-    image: `${IMAGE_BASE}/img/turfs/${sport}.svg`,
-    facilities: FACILITIES.filter((_, j) => (i + j) % 2 === 0 || j === 0),
-  }))
+  TURFS.map(([name, sport, city, area, pricePerHour, openHour, closeHour, ownerIdx], i) => {
+    photoCount[sport] = (photoCount[sport] || 0) + 1;
+    return {
+      name,
+      sport,
+      city,
+      area,
+      address: `${area}, ${city}`,
+      pricePerHour,
+      openHour,
+      closeHour,
+      owner: owners[ownerIdx]._id,
+      description: `${name} is a well kept ${sport} venue in ${area}. Book an hour, bring your team and play.`,
+      image: `${IMAGE_BASE}/img/turfs/${sport}-${photoCount[sport]}.jpg`,
+      facilities: FACILITIES.filter((_, j) => (i + j) % 2 === 0 || j === 0),
+    };
+  })
 );
 
 // Past bookings over the last ~5 months, plus a few upcoming ones.
@@ -92,7 +103,7 @@ for (let day = -150; day <= 3; day += 4) {
   const date = shiftDate(day);
   const slot = turf.openHour + (n % (turf.closeHour - turf.openHour));
   const past = day < 0;
-  const status = past ? (n % 7 === 0 ? 'cancelled' : 'completed') : n % 2 ? 'paid' : 'approved';
+  const status: BookingStatus = past ? (n % 7 === 0 ? 'cancelled' : 'completed') : n % 2 ? 'paid' : 'approved';
   const paidAt = new Date(`${date}T08:00:00+06:00`);
   if (!past) paidAt.setTime(Date.now() - n * 3600_000);
 

@@ -17,7 +17,7 @@ export function currentHourBD() {
 }
 
 // Is this slot already in the past?
-export function isPastSlot(date, slot) {
+export function isPastSlot(date: string, slot: number) {
   const today = todayBD();
   if (date < today) return true; // 'YYYY-MM-DD' strings compare correctly
   if (date > today) return false;

@@ -2,11 +2,12 @@
   "name": "turf-booking-server",
   "version": "1.0.0",
   "description": "Express + MongoDB API for TurfBook",
-  "main": "src/index.js",
+  "main": "src/index.ts",
   "scripts": {
-    "dev": "nodemon src/index.js",
-    "start": "node src/index.js",
-    "seed": "node scripts/seed.js"
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "seed": "tsx scripts/seed.ts",
+    "typecheck": "tsc --noEmit"
   },
   "keywords": [],
   "type": "module",
@@ -22,10 +23,16 @@
     "stripe": "^23.4.0",
     "zod": "^4.6.7"
   },
-  "devDependencies": {
-    "nodemon": "^3.1.14"
-  },
   "engines": {
     "node": "24.x"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.10",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^24.19.5",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
   }
 }

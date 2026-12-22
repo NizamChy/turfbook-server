@@ -1,8 +1,9 @@
-import mongoose from 'mongoose';
+import mongoose, { type HydratedDocument, type InferSchemaType } from 'mongoose';
 
-export const BOOKING_STATUS = ['pending', 'paid', 'approved', 'completed', 'cancelled'];
+export const BOOKING_STATUS = ['pending', 'paid', 'approved', 'completed', 'cancelled'] as const;
+export type BookingStatus = (typeof BOOKING_STATUS)[number];
 // Statuses that still hold the slot. A cancelled booking frees it.
-export const ACTIVE_STATUS = ['pending', 'paid', 'approved', 'completed'];
+export const ACTIVE_STATUS: BookingStatus[] = ['pending', 'paid', 'approved', 'completed'];
 
 const bookingSchema = new mongoose.Schema(
   {
@@ -28,5 +29,9 @@ bookingSchema.index(
   { turf: 1, date: 1, slot: 1 },
   { unique: true, partialFilterExpression: { status: { $in: ACTIVE_STATUS } } }
 );
+
+// The types are read from the schema above, so they never drift from it.
+export type BookingData = InferSchemaType<typeof bookingSchema>; // the plain fields
+export type BookingDoc = HydratedDocument<BookingData>; // a loaded document (_id, save() ...)
 
 export default mongoose.model('Booking', bookingSchema);

@@ -39,7 +39,7 @@ The demo accounts are shared, so the API refuses to block them or change their r
   - `verifyToken` checks the JWT and loads the user. It refuses blocked users.
   - `verifyRole('owner', 'admin')` and the shortcuts `verifyAdmin`, `verifyOwner`, `verifyPlayer` check the role.
 - **Ownership checks:** an owner can only edit or delete their own turfs and only manage bookings on them. A player can only cancel their own bookings. An admin can do all of it.
-- **Validation:** every request body and query string goes through a Zod schema (`src/validators/schemas.js`). A bad request gets a 400 with a message for each field.
+- **Validation:** every request body and query string goes through a Zod schema (`src/validators/schemas.ts`). A bad request gets a 400 with a message for each field.
 - **Server-side search, filter, sort, pagination** on turfs, bookings, payments and users.
 - **Booking business rules:**
   - **No double booking:** a partial unique index on `{turf, date, slot}`, counted for every booking that isn't cancelled. The database itself rejects the second booking, so two requests at the same moment can't both win. The API answers 409.
@@ -55,7 +55,7 @@ The demo accounts are shared, so the API refuses to block them or change their r
 
 ## Tech stack
 
-Node.js 24, Express 5, MongoDB Atlas + Mongoose 9, jsonwebtoken, bcryptjs, cookie-parser, Zod 4, Stripe, firebase-admin. Deployed on Vercel as a serverless function (Mumbai region, close to the Atlas cluster).
+TypeScript (strict), Node.js 24, Express 5, MongoDB Atlas + Mongoose 9, jsonwebtoken, bcryptjs, cookie-parser, Zod 4, Stripe, firebase-admin. Deployed on Vercel as a serverless function (Mumbai region, close to the Atlas cluster).
 
 ## Where the token is stored, and why
 
@@ -125,7 +125,8 @@ cd turfbook-server
 cp .env.example .env    # fill in the values
 npm install
 npm run seed -- --reset # demo users, turfs, bookings, payments
-npm run dev             # http://localhost:5000
+npm run dev             # http://localhost:5000 (tsx watch, restarts on save)
+npm run typecheck       # tsc --noEmit; tsx and Vercel run the .ts files directly
 ```
 
 | Variable | What it is |
@@ -139,13 +140,14 @@ npm run dev             # http://localhost:5000
 ## Project structure
 
 ```
-api/index.js        Vercel entry (exports the Express app)
-src/app.js          middleware, routes, 404 and error handler
+api/index.ts        Vercel entry (exports the Express app)
+src/app.ts          middleware, routes, 404 and error handler
 src/routes/         all routes in one file, with their guards
 src/middleware/     verifyToken, verifyRole, validate (Zod), errorHandler
 src/controllers/    auth, turf, booking, payment, admin, stats
 src/models/         User, Turf, Booking, Payment
 src/validators/     Zod schemas
 src/utils/          token cookie, Bangladesh time, booking holds, Firebase check
-scripts/seed.js     demo data
+src/types/          adds req.user and req.valid to Express's Request type
+scripts/seed.ts     demo data
 ```

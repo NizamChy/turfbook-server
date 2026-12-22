@@ -1,6 +1,6 @@
-import mongoose from 'mongoose';
+import mongoose, { type HydratedDocument, type InferSchemaType } from 'mongoose';
 
-export const SPORTS = ['football', 'cricket', 'badminton', 'futsal'];
+export const SPORTS = ['football', 'cricket', 'badminton', 'futsal'] as const;
 
 const turfSchema = new mongoose.Schema(
   {
@@ -24,5 +24,9 @@ const turfSchema = new mongoose.Schema(
 
 // The listing page always filters by isActive and often sorts by price.
 turfSchema.index({ isActive: 1, pricePerHour: 1 });
+
+// The types are read from the schema above, so they never drift from it.
+export type TurfData = InferSchemaType<typeof turfSchema>; // the plain fields
+export type TurfDoc = HydratedDocument<TurfData>; // a loaded document (_id, save() ...)
 
 export default mongoose.model('Turf', turfSchema);

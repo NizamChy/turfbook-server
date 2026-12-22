@@ -94,3 +94,22 @@ export const checkoutSchema = z.object({ bookingId: objectId });
 export const verifyPaymentSchema = z.object({ sessionId: z.string().startsWith('cs_') });
 export const roleSchema = z.object({ role: z.enum(ROLES) });
 export const blockSchema = z.object({ isBlocked: z.boolean() });
+
+// ---------- types ----------
+// z.infer turns a schema into the TypeScript type of its parsed output, so
+// controllers get the same shape that validate() put on req.valid.
+export type RegisterInput = z.infer<typeof registerSchema>;
+export type LoginInput = z.infer<typeof loginSchema>;
+export type GoogleInput = z.infer<typeof googleSchema>;
+export type ProfileInput = z.infer<typeof profileSchema>;
+export type TurfCreateInput = z.infer<typeof turfCreateSchema>;
+export type TurfUpdateInput = z.infer<typeof turfUpdateSchema>;
+export type TurfQuery = z.infer<typeof turfQuerySchema>;
+export type SlotsQuery = z.infer<typeof slotsQuerySchema>;
+export type BookingCreateInput = z.infer<typeof bookingCreateSchema>;
+export type BookingStatusInput = z.infer<typeof bookingStatusSchema>;
+export type ListQuery = z.infer<typeof listQuerySchema>;
+export type CheckoutInput = z.infer<typeof checkoutSchema>;
+export type VerifyPaymentInput = z.infer<typeof verifyPaymentSchema>;
+export type RoleInput = z.infer<typeof roleSchema>;
+export type BlockInput = z.infer<typeof blockSchema>;

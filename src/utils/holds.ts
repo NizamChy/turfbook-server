@@ -1,4 +1,5 @@
-import Booking from '../models/Booking.js';
+import type { QueryFilter } from 'mongoose';
+import Booking, { type BookingData } from '../models/Booking.js';
 
 // A new booking is 'pending' until it is paid. It holds the slot for
 // HOLD_MINUTES; after that it is cancelled so others can book the slot.
@@ -7,7 +8,7 @@ import Booking from '../models/Booking.js';
 export const HOLD_MINUTES = 35;
 export const CHECKOUT_MINUTES = 30;
 
-export async function releaseStalePending(filter = {}) {
+export async function releaseStalePending(filter: QueryFilter<BookingData> = {}) {
   const cutoff = new Date(Date.now() - HOLD_MINUTES * 60 * 1000);
   await Booking.updateMany(
     { ...filter, status: 'pending', createdAt: { $lt: cutoff } },

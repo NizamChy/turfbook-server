@@ -1,5 +1,8 @@
-import User from '../models/User.js';
+import type { Request, Response } from 'express';
+import type { QueryFilter } from 'mongoose';
+import User, { type UserData } from '../models/User.js';
 import AppError from '../utils/AppError.js';
+import type { ListQuery, RoleInput, BlockInput } from '../validators/schemas.js';
 
 // Shared demo logins shown on the login page. Anyone can sign in as the demo
 // admin, so these accounts are protected from being blocked or re-roled.
@@ -11,12 +14,12 @@ const DEMO_EMAILS = new Set([
   'player2@turfbook.com',
 ]);
 
-const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // GET /api/admin/users  search by name or email, filter by role, paginated
-export async function listUsers(req, res) {
-  const { search, role, page, limit } = req.valid;
-  const filter = {};
+export async function listUsers(req: Request, res: Response) {
+  const { search, role, page, limit } = req.valid as ListQuery;
+  const filter: QueryFilter<UserData> = {};
   if (role) filter.role = role;
   if (search) {
     const rx = new RegExp(escapeRegex(search), 'i');
@@ -29,7 +32,7 @@ export async function listUsers(req, res) {
   res.json({ items, total, page, pages: Math.max(1, Math.ceil(total / limit)) });
 }
 
-async function findOtherUser(req) {
+async function findOtherUser(req: Request) {
   // An admin cannot demote or block themselves and lock everyone out.
   if (req.params.id === req.user._id.toString()) {
     throw new AppError(400, 'You cannot change your own account here');
@@ -42,16 +45,16 @@ async function findOtherUser(req) {
   return user;
 }
 
-export async function changeRole(req, res) {
+export async function changeRole(req: Request, res: Response) {
   const user = await findOtherUser(req);
-  user.role = req.valid.role;
+  user.role = (req.valid as RoleInput).role;
   await user.save();
   res.json({ user });
 }
 
-export async function setBlocked(req, res) {
+export async function setBlocked(req: Request, res: Response) {
   const user = await findOtherUser(req);
-  user.isBlocked = req.valid.isBlocked;
+  user.isBlocked = (req.valid as BlockInput).isBlocked;
   await user.save();
   res.json({ user });
 }

@@ -1,14 +1,18 @@
-import Booking from '../models/Booking.js';
+import type { Request, Response } from 'express';
+import type { PopulateOptions, QueryFilter } from 'mongoose';
+import Booking, { type BookingData, type BookingStatus } from '../models/Booking.js';
 import Turf from '../models/Turf.js';
+import type { Role } from '../models/User.js';
 import AppError from '../utils/AppError.js';
 import { isPastSlot, todayBD } from '../utils/time.js';
 import { releaseStalePending } from '../utils/holds.js';
+import type { BookingCreateInput, BookingStatusInput, ListQuery } from '../validators/schemas.js';
 
 const MAX_DAYS_AHEAD = 30;
 
 // POST /api/bookings  (player) hold a slot; it becomes 'paid' after payment.
-export async function createBooking(req, res) {
-  const { turfId, date, slot } = req.valid;
+export async function createBooking(req: Request, res: Response) {
+  const { turfId, date, slot } = req.valid as BookingCreateInput;
 
   const turf = await Turf.findById(turfId);
   if (!turf || !turf.isActive) throw new AppError(404, 'Turf not available');
@@ -41,13 +45,14 @@ export async function createBooking(req, res) {
   res.status(201).json({ booking });
 }
 
-function listFilter(query) {
-  const filter = {};
-  if (query.status) filter.status = query.status;
+function listFilter(query: ListQuery) {
+  const filter: QueryFilter<BookingData> = {};
+  // Any text is accepted; a status that does not exist simply matches nothing.
+  if (query.status) filter.status = query.status as BookingStatus;
   return filter;
 }
 
-async function paginate(filter, { page, limit }, populate) {
+async function paginate(filter: QueryFilter<BookingData>, { page, limit }: ListQuery, populate: PopulateOptions[]) {
   const [items, total] = await Promise.all([
     Booking.find(filter)
       .sort({ date: -1, slot: -1, _id: -1 })
@@ -60,18 +65,20 @@ async function paginate(filter, { page, limit }, populate) {
 }
 
 // GET /api/bookings/my  (player) own booking history with payment status
-export async function myBookings(req, res) {
+export async function myBookings(req: Request, res: Response) {
+  const query = req.valid as ListQuery;
   await releaseStalePending({ player: req.user._id });
-  const filter = { ...listFilter(req.valid), player: req.user._id };
-  res.json(await paginate(filter, req.valid, [{ path: 'turf', select: 'name area city image' }]));
+  const filter = { ...listFilter(query), player: req.user._id };
+  res.json(await paginate(filter, query, [{ path: 'turf', select: 'name area city image' }]));
 }
 
 // GET /api/bookings/owner  (owner) bookings on the owner's turfs
-export async function ownerBookings(req, res) {
+export async function ownerBookings(req: Request, res: Response) {
+  const query = req.valid as ListQuery;
   await releaseStalePending({ owner: req.user._id });
-  const filter = { ...listFilter(req.valid), owner: req.user._id };
+  const filter = { ...listFilter(query), owner: req.user._id };
   res.json(
-    await paginate(filter, req.valid, [
+    await paginate(filter, query, [
       { path: 'turf', select: 'name area' },
       { path: 'player', select: 'name email phone' },
     ])
@@ -79,10 +86,11 @@ export async function ownerBookings(req, res) {
 }
 
 // GET /api/bookings  (admin) every booking
-export async function allBookings(req, res) {
+export async function allBookings(req: Request, res: Response) {
+  const query = req.valid as ListQuery;
   await releaseStalePending();
   res.json(
-    await paginate(listFilter(req.valid), req.valid, [
+    await paginate(listFilter(query), query, [
       { path: 'turf', select: 'name area' },
       { path: 'player', select: 'name email' },
     ])
@@ -93,15 +101,17 @@ export async function allBookings(req, res) {
 //   owner:  paid -> approved, approved -> completed, paid/approved -> cancelled
 //   player: pending -> cancelled (an unpaid hold)
 //   admin:  everything the owner can do
-const TRANSITIONS = {
-  owner: { paid: ['approved', 'cancelled'], approved: ['completed', 'cancelled'] },
+type Transitions = Partial<Record<BookingStatus, BookingStatus[]>>;
+const OWNER_TRANSITIONS: Transitions = { paid: ['approved', 'cancelled'], approved: ['completed', 'cancelled'] };
+const TRANSITIONS: Record<Role, Transitions> = {
+  owner: OWNER_TRANSITIONS,
   player: { pending: ['cancelled'] },
+  admin: OWNER_TRANSITIONS,
 };
-TRANSITIONS.admin = TRANSITIONS.owner;
 
 // PATCH /api/bookings/:id/status
-export async function updateBookingStatus(req, res) {
-  const { status } = req.valid;
+export async function updateBookingStatus(req: Request, res: Response) {
+  const { status } = req.valid as BookingStatusInput;
   const { role, _id } = req.user;
 
   const booking = await Booking.findById(req.params.id);
@@ -127,7 +137,7 @@ export async function updateBookingStatus(req, res) {
 }
 
 // DELETE /api/bookings/:id  (player) remove a cancelled booking from history
-export async function deleteBooking(req, res) {
+export async function deleteBooking(req: Request, res: Response) {
   const booking = await Booking.findById(req.params.id);
   if (!booking) throw new AppError(404, 'Booking not found');
   if (req.user.role !== 'admin' && !booking.player.equals(req.user._id)) {

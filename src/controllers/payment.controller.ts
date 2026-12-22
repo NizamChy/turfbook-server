@@ -1,20 +1,27 @@
+import type { Request, Response } from 'express';
+import type { QueryFilter } from 'mongoose';
 import Stripe from 'stripe';
 import Booking from '../models/Booking.js';
-import Payment from '../models/Payment.js';
+import Payment, { type PaymentData } from '../models/Payment.js';
+import type { TurfDoc } from '../models/Turf.js';
 import AppError from '../utils/AppError.js';
 import { CHECKOUT_MINUTES, HOLD_MINUTES } from '../utils/holds.js';
+import type { CheckoutInput, VerifyPaymentInput, ListQuery } from '../validators/schemas.js';
 
-let stripe;
-const getStripe = () => (stripe ??= new Stripe(process.env.STRIPE_SECRET_KEY));
+// Created on first use, so the app still starts without a Stripe key.
+let stripe: Stripe | undefined;
+const getStripe = () => (stripe ??= new Stripe(process.env.STRIPE_SECRET_KEY as string));
 
-function formatSlot(h) {
-  const f = (x) => `${((x + 11) % 12) + 1}:00 ${x < 12 || x === 24 ? 'AM' : 'PM'}`;
+function formatSlot(h: number) {
+  const f = (x: number) => `${((x + 11) % 12) + 1}:00 ${x < 12 || x === 24 ? 'AM' : 'PM'}`;
   return `${f(h)} - ${f(h + 1)}`;
 }
 
 // POST /api/payments/checkout  (player) start a Stripe Checkout for a pending booking
-export async function createCheckout(req, res) {
-  const booking = await Booking.findById(req.valid.bookingId).populate('turf', 'name');
+export async function createCheckout(req: Request, res: Response) {
+  const { bookingId } = req.valid as CheckoutInput;
+  // populate<{ turf: TurfDoc }> tells TypeScript that booking.turf is now a turf, not an id.
+  const booking = await Booking.findById(bookingId).populate<{ turf: TurfDoc }>('turf', 'name');
   if (!booking) throw new AppError(404, 'Booking not found');
   if (!booking.player.equals(req.user._id)) throw new AppError(403, 'Not your booking');
   if (booking.status !== 'pending') throw new AppError(400, `This booking is already ${booking.status}`);
@@ -57,9 +64,10 @@ export async function createCheckout(req, res) {
 // POST /api/payments/verify  (player) called by the success page.
 // The redirect alone proves nothing (anyone can open the success URL), so we
 // ask Stripe directly whether this session was really paid.
-export async function verifyPayment(req, res) {
+export async function verifyPayment(req: Request, res: Response) {
+  const { sessionId } = req.valid as VerifyPaymentInput;
   const session = await getStripe()
-    .checkout.sessions.retrieve(req.valid.sessionId)
+    .checkout.sessions.retrieve(sessionId)
     .catch(() => {
       throw new AppError(400, 'Payment session not found');
     });
@@ -87,10 +95,11 @@ export async function verifyPayment(req, res) {
     player: booking.player,
     turf: booking.turf,
     amount: booking.amount,
-    currency: session.currency,
+    currency: session.currency ?? undefined, // undefined lets the schema default ('bdt') apply
     stripeSessionId: session.id,
-    paymentIntentId: session.payment_intent,
-  }).catch(async (err) => {
+    // A paid session has the payment intent's id here (we did not ask Stripe to expand it).
+    paymentIntentId: typeof session.payment_intent === 'string' ? session.payment_intent : undefined,
+  }).catch(async (err: { code?: number }) => {
     // Two verify calls raced and the other one saved first: return that one.
     if (err.code === 11000) return Payment.findOne({ stripeSessionId: session.id });
     throw err;
@@ -99,7 +108,7 @@ export async function verifyPayment(req, res) {
   res.json({ booking, payment });
 }
 
-async function listPayments(filter, { page, limit }) {
+async function listPayments(filter: QueryFilter<PaymentData>, { page, limit }: ListQuery) {
   const [items, total, sum] = await Promise.all([
     Payment.find(filter)
       .sort({ createdAt: -1 })
@@ -109,15 +118,15 @@ async function listPayments(filter, { page, limit }) {
       .populate('turf', 'name')
       .populate('booking', 'date slot status'),
     Payment.countDocuments(filter),
-    Payment.aggregate([{ $match: filter }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
+    Payment.aggregate<{ total: number }>([{ $match: filter }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
   ]);
   return { items, total, page, pages: Math.max(1, Math.ceil(total / limit)), totalAmount: sum[0]?.total || 0 };
 }
 
-export async function myPayments(req, res) {
-  res.json(await listPayments({ player: req.user._id }, req.valid));
+export async function myPayments(req: Request, res: Response) {
+  res.json(await listPayments({ player: req.user._id }, req.valid as ListQuery));
 }
 
-export async function allPayments(req, res) {
-  res.json(await listPayments({}, req.valid));
+export async function allPayments(req: Request, res: Response) {
+  res.json(await listPayments({}, req.valid as ListQuery));
 }

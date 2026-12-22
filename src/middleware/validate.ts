@@ -1,11 +1,13 @@
+import type { Request, Response, NextFunction } from 'express';
+import type { ZodType } from 'zod';
 import AppError from '../utils/AppError.js';
 
 // Server-side validation. Never trust the client: anyone can call the API
 // with Postman and skip the form checks.
 // validate(schema)          checks req.body
 // validate(schema, 'query') checks req.query
-export default function validate(schema, source = 'body') {
-  return (req, res, next) => {
+export default function validate(schema: ZodType, source: 'body' | 'query' = 'body') {
+  return (req: Request, res: Response, next: NextFunction) => {
     const result = schema.safeParse(req[source] ?? {});
     if (!result.success) {
       const first = result.error.issues[0];

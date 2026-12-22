@@ -1,6 +1,9 @@
-import mongoose from 'mongoose';
+import mongoose, { type HydratedDocument, type InferSchemaType } from 'mongoose';
 
-export const ROLES = ['player', 'owner', 'admin'];
+// `as const` keeps the exact strings, so TypeScript knows a role can only be
+// one of these three (and Zod can reuse the same list).
+export const ROLES = ['player', 'owner', 'admin'] as const;
+export type Role = (typeof ROLES)[number];
 
 const userSchema = new mongoose.Schema(
   {
@@ -17,5 +20,9 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+// The types are read from the schema above, so they never drift from it.
+export type UserData = InferSchemaType<typeof userSchema>; // the plain fields
+export type UserDoc = HydratedDocument<UserData>; // a loaded document (_id, save() ...)
 
 export default mongoose.model('User', userSchema);

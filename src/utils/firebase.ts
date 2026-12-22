@@ -10,7 +10,7 @@ function auth() {
   return getAuth();
 }
 
-export async function verifyGoogleIdToken(idToken) {
+export async function verifyGoogleIdToken(idToken: string) {
   try {
     return await auth().verifyIdToken(idToken);
   } catch {
